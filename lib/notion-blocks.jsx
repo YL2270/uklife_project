@@ -7,7 +7,7 @@
 // 4. 文字內的網址 → 自動變可點連結
 // 5. 同時支援正規 Notion image block（如果你以後用 /image）
 
-import { richTextToHTML } from "./utils"
+import { richTextToHTML, withWatermark } from "./utils"
 
 // 偵測一行文字是不是圖片網址
 function isImageUrl(text) {
@@ -45,7 +45,7 @@ function ImageFromUrl({ src }) {
     <figure className="my-10">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={src}
+        src={withWatermark(src)}
         alt="Article image"
         className="w-full rounded-lg border border-border shadow-sm"
         loading="lazy"
@@ -279,7 +279,7 @@ function NotionBlock({ block }) {
         <figure className="my-10">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={src}
+            src={withWatermark(src)}
             alt={caption || "Article image"}
             className="w-full rounded-lg border border-border shadow-sm"
             loading="lazy"
