@@ -9,7 +9,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getPostWithBlocks, getPostByIdOrSlug, getPostsByCategory } from "../../../lib/db"
 import { NotionBlocks } from "../../../lib/notion-blocks"
-import { formatDate } from "../../../lib/utils"
+import { formatDate, withWatermark } from "../../../lib/utils"
 import { Calendar, ArrowLeft, Tag, Clock, ChevronLeft } from "lucide-react"
 import Header from "../../../components/header"
 import Footer from "../../../components/footer"
@@ -29,7 +29,7 @@ export async function generateMetadata({ params }) {
   const seoTitle = post.seoTitle || post.title
   const description = post.metaDescription || post.excerpt || `${seoTitle} - YL 在倫敦的生活分享`
   const canonicalUrl = `${SITE_URL}/uklife/${post.slug || post.id}`
-  const image = post.featured_image
+  const image = withWatermark(post.featured_image)
 
   return {
     title: `${seoTitle} | YL 英國生活`,
@@ -71,7 +71,7 @@ export default async function UKLifeArticle({ params }) {
   const title = post.title
   const excerpt = post.excerpt
   const publishedAt = post.published_at
-  const featuredImage = post.featured_image || "/images/uk_life_header_image.JPG"
+  const featuredImage = withWatermark(post.featured_image) || "/images/uk_life_header_image.JPG"
   const tags = post.tags
   const readingTime = post.readingTime
   const canonicalUrl = `${SITE_URL}/uklife/${post.slug || post.id}`
