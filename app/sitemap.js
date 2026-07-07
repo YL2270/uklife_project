@@ -36,5 +36,12 @@ export default async function sitemap() {
     console.error("sitemap: failed to fetch posts", error)
   }
 
-  return [...staticPages, ...parentCategoryPages, ...postUrls]
+  const allEntries = [...staticPages, ...parentCategoryPages, ...postUrls]
+  const seen = new Set()
+  const deduped = allEntries.filter((e) => {
+    if (seen.has(e.url)) return false
+    seen.add(e.url)
+    return true
+  })
+  return deduped
 }

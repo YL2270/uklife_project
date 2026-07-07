@@ -22,20 +22,15 @@ export async function generateMetadata({ params }) {
   // 母分類 metadata
   const parent = PARENT_CATEGORIES[slug]
   if (parent) {
-    const canonicalUrl = `${SITE_URL}/uklife/categories/${slug}`
+    const url = `${SITE_URL}/uklife/categories/${encodeURIComponent(slug)}`
+    const title = parent.seoTitle || `${parent.label} | YL 英國生活`
+    const description = parent.metaDescription || parent.description
     return {
-      title: `${parent.label} | YL 英國生活`,
-      description: parent.description,
-      alternates: { canonical: canonicalUrl },
-      openGraph: {
-        title: `${parent.label} | YL 英國生活`,
-        description: parent.description,
-        url: canonicalUrl,
-      },
-      twitter: {
-        title: `${parent.label} | YL 英國生活`,
-        description: parent.description,
-      },
+      title,
+      description,
+      alternates: { canonical: url },
+      openGraph: { title, description, url },
+      twitter: { title, description },
     }
   }
 
@@ -44,6 +39,15 @@ export async function generateMetadata({ params }) {
     title: `${slug} | YL 英國生活`,
     description: `YL 在 ${slug} 主題下的文章分享。`,
   }
+}
+
+export async function generateStaticParams() {
+  const posts = await getPostsByCategory("uklife")
+  const childSlugs = Array.from(new Set(posts.flatMap((p) => p.tags || [])))
+  const parentSlugs = Object.keys(PARENT_CATEGORIES)
+  const all = [...childSlugs, ...parentSlugs]
+  const unique = Array.from(new Set(all))
+  return unique.map((slug) => ({ slug }))
 }
 
 // 既有子分類比對函數（模糊比對，子分類 slug 是中文+英文全名）

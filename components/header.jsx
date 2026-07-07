@@ -23,10 +23,14 @@ const UKLIFE_NAV = [
     parentSlug: "raising-kids",
     subCategories: [
       { name: "倫敦育兒 Raising kids in London", slug: "倫敦育兒 Raising kids in London" },
-      { name: "英國私校 UK private education", slug: "英國私校 UK private education" },
       { name: "海外家庭 Oversea family", slug: "海外家庭 Oversea family" },
       { name: "母職 Being a Mother", slug: "母職 Being a Mother" },
     ],
+  },
+  {
+    name: "英國私校 UK private schools",
+    slug: "英國私校 UK private education",
+    // 無子選單，單一連結
   },
   {
     name: "親子旅遊 Travel with kids",
@@ -39,16 +43,12 @@ const UKLIFE_NAV = [
     ],
   },
   {
-    name: "英倫下午茶特輯 London afternoon tea",
-    slug: "英倫下午茶特輯 London afternoon tea",
-    // 無子選單，單一連結
-  },
-  {
     name: "倫敦 London",
     parentSlug: "london",
     subCategories: [
       { name: "倫敦美食 London restaurants", slug: "倫敦美食 London restaurants" },
       { name: "倫敦總有新鮮事 London never gets boring", slug: "倫敦總有新鮮事 London never gets boring" },
+      { name: "英倫下午茶特輯 London afternoon tea", slug: "英倫下午茶特輯 London afternoon tea" },
     ],
   },
   {
