@@ -6,18 +6,42 @@
 // 3. 段落以 "- " 開頭 → 變列點
 // 4. 文字內的網址 → 自動變可點連結
 // 5. 同時支援正規 Notion image block（如果你以後用 /image）
+// V3 追加：
+// 6. 支援 Notion table block（table + table_row 兩層結構，手機可橫向捲動）
+// 7. 圖片 alt 改用圖說：正規 image block 用 caption；
+//    段落網址寫法可用「網址 | 圖說」指定，沒給才退回通用字串
+// 8. 遇到沒支援的 block type 會 console.warn，不再靜默消失
 
 import { richTextToHTML, withWatermark } from "./utils"
+
+const IMAGE_EXT_RE = /\.(jpg|jpeg|png|gif|webp|avif|svg)(\?.*)?$/i
 
 // 偵測一行文字是不是圖片網址
 function isImageUrl(text) {
   const t = text.trim()
   if (!/^https?:\/\/\S+$/.test(t)) return false
   return (
-    /\.(jpg|jpeg|png|gif|webp|avif)(\?.*)?$/i.test(t) ||
+    IMAGE_EXT_RE.test(t) ||
     t.includes("cloudinary.com") ||
     t.includes("imgur.com")
   )
+}
+
+// 解析段落裡的圖片行。支援兩種寫法：
+//   https://...jpg
+//   https://...jpg | 圖說文字        （半形 | 或全形 ｜ 都可以）
+// 有圖說時會同時用在 alt 與 figcaption（SEO 與無障礙都需要）
+function parseImageLine(text) {
+  const t = text.trim()
+
+  const withCaption = t.match(/^(\S+)\s*[|｜]\s*(.+)$/)
+  if (withCaption && isImageUrl(withCaption[1])) {
+    return { src: withCaption[1], caption: withCaption[2].trim() }
+  }
+
+  if (isImageUrl(t)) return { src: t, caption: "" }
+
+  return null
 }
 
 // 把純文字裡的 URL 包成 <a>
@@ -40,16 +64,21 @@ function escapeHtml(text) {
 }
 
 // 渲染一張圖片（在段落中偵測到的網址）
-function ImageFromUrl({ src }) {
+function ImageFromUrl({ src, caption = "" }) {
   return (
     <figure className="my-10">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={withWatermark(src)}
-        alt="Article image"
+        alt={caption || "Article image"}
         className="w-full rounded-lg border border-border shadow-sm"
         loading="lazy"
       />
+      {caption && (
+        <figcaption className="mt-2 text-center text-sm text-muted-foreground">
+          {caption}
+        </figcaption>
+      )}
     </figure>
   )
 }
@@ -59,9 +88,10 @@ function RenderTextLine({ line, lineIdx, lineKey }) {
   const trimmed = line.trim()
   if (!trimmed) return null
 
-  // 圖片網址
-  if (isImageUrl(trimmed)) {
-    return <ImageFromUrl key={lineKey} src={trimmed} />
+  // 圖片網址（可帶「| 圖說」）
+  const image = parseImageLine(trimmed)
+  if (image) {
+    return <ImageFromUrl key={lineKey} src={image.src} caption={image.caption} />
   }
 
   // ## / ### Heading
@@ -146,9 +176,15 @@ function NotionBlock({ block }) {
       const fullText = value.rich_text.map((t) => t.plain_text).join("")
       if (!fullText.trim()) return null
 
-      // 整段是圖片網址
-      if (isImageUrl(fullText)) {
-        return <ImageFromUrl src={fullText.trim()} />
+      // 整段是圖片網址（可帶「| 圖說」）
+      const paragraphImage = parseImageLine(fullText)
+      if (paragraphImage) {
+        return (
+          <ImageFromUrl
+            src={paragraphImage.src}
+            caption={paragraphImage.caption}
+          />
+        )
       }
 
       // 段落內可能有多行（shift+enter）或內嵌的 ## 標記
@@ -370,7 +406,83 @@ function NotionBlock({ block }) {
       )
     }
 
+    // ─── Notion 表格 ───
+    // Notion 的表格是兩層：table (has_children) → table_row。
+    // table_row 由 lib/db.js 的 getAllBlocks() 遞迴掛在 block.children 上。
+    case "table": {
+      const rows = block.children ?? []
+      if (rows.length === 0) return null
+
+      const hasColumnHeader = value?.has_column_header
+      const hasRowHeader = value?.has_row_header
+      const bodyRows = rows.slice(hasColumnHeader ? 1 : 0)
+
+      const cellHtml = (cell) => autoLinkUrls(richTextToHTML(cell))
+      const cellText = (cell) =>
+        (Array.isArray(cell) ? cell : []).map((t) => t.plain_text || "").join("")
+
+      // 短儲存格（數字、年齡區間、綠燈／紅燈）不要斷行，
+      // 否則手機上「35–37」會被拆成兩行、「56.4%」會拆在小數點。
+      // 長儲存格一定要能換行，不然整列被撐開。
+      const shouldNowrap = (cell) => cellText(cell).trim().length <= 6
+
+      return (
+        // 手機一定要能橫向捲動：最寬的欄位（例如「64,071 顆胚胎大型分析（整體）」）
+        // 在 375px 下絕對撐爆版面。負 margin 讓表格可以吃滿內文兩側的 padding。
+        <div className="my-8 -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <table className="w-full border-collapse text-sm">
+            {hasColumnHeader && (
+              <thead>
+                <tr>
+                  {(rows[0]?.table_row?.cells ?? []).map((cell, i) => (
+                    <th
+                      key={i}
+                      scope="col"
+                      // whitespace-nowrap 只加在表頭，內文儲存格要能換行
+                      className="whitespace-nowrap border-b-2 border-border px-3 py-2 text-left font-semibold text-foreground"
+                      dangerouslySetInnerHTML={{ __html: cellHtml(cell) }}
+                    />
+                  ))}
+                </tr>
+              </thead>
+            )}
+            <tbody>
+              {bodyRows.map((row, r) => (
+                <tr key={row.id ?? r} className="even:bg-muted/40">
+                  {(row.table_row?.cells ?? []).map((cell, c) => {
+                    const isRowHeader = hasRowHeader && c === 0
+                    const Cell = isRowHeader ? "th" : "td"
+                    return (
+                      <Cell
+                        key={c}
+                        {...(isRowHeader ? { scope: "row" } : {})}
+                        className={
+                          "border-b border-border px-3 py-2 align-top text-foreground" +
+                          (isRowHeader ? " text-left font-semibold" : "") +
+                          (shouldNowrap(cell) ? " whitespace-nowrap" : "")
+                        }
+                        dangerouslySetInnerHTML={{ __html: cellHtml(cell) }}
+                      />
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+    }
+
+    // table_row 只會出現在 table 的 children 裡，這裡擋掉避免走到 default 的警告
+    case "table_row":
+      return null
+
     default:
+      // 靜默 return null 是這次表格消失的根因：內文憑空少一段沒人知道。
+      // 之後遇到沒支援的 block type，至少會在 dev console / Vercel log 留紀錄。
+      console.warn(
+        `[notion-blocks] 未支援的 block type "${type}" 被跳過 (block id: ${block.id})`
+      )
       return null
   }
 }
