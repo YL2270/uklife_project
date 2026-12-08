@@ -4,6 +4,23 @@ import { useState, useEffect, useRef } from "react"
 import { Search, XIcon } from "lucide-react"
 import Link from "next/link"
 
+// 把關鍵字標黃（支援空白分隔多個字）
+function Highlight({ text, query }) {
+  const terms = [...new Set(query.trim().split(/\s+/).filter(Boolean))]
+  if (!text || terms.length === 0) return text || null
+  const escaped = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  const re = new RegExp(`(${escaped.join("|")})`, "gi")
+  return text.split(re).map((part, i) =>
+    i % 2 === 1 ? (
+      <mark key={i} className="bg-yellow-200 text-foreground rounded px-0.5">
+        {part}
+      </mark>
+    ) : (
+      part
+    )
+  )
+}
+
 export default function SearchOverlay({ isOpen, onClose }) {
   const [query, setQuery] = useState("")
   const [results, setResults] = useState([])
@@ -87,9 +104,13 @@ export default function SearchOverlay({ isOpen, onClose }) {
                   onClick={onClose}
                   className="flex flex-col gap-1 px-4 py-3 hover:bg-accent transition-colors"
                 >
-                  <span className="font-medium text-foreground line-clamp-1">{r.title}</span>
-                  {r.excerpt && (
-                    <span className="text-sm text-muted-foreground line-clamp-2">{r.excerpt}</span>
+                  <span className="font-medium text-foreground line-clamp-1">
+                    <Highlight text={r.title} query={query} />
+                  </span>
+                  {(r.snippet || r.excerpt) && (
+                    <span className="text-sm text-muted-foreground line-clamp-2">
+                      <Highlight text={r.snippet || r.excerpt} query={query} />
+                    </span>
                   )}
                 </Link>
               </li>
